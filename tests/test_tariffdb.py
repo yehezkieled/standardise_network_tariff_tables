@@ -135,7 +135,8 @@ class TestLoad(unittest.TestCase):
             out = Path(tmp) / "tariffdb.sqlite"
             subprocess.run([sys.executable, str(ROOT / "scripts" / "tariffdb" / "load.py"), "--out", str(out)],
                            cwd=ROOT, check=True, capture_output=True)
-            with sqlite3.connect(out) as db:
+            # closed, not only committed: Windows cannot delete the folder while the file is open
+            with contextlib.closing(sqlite3.connect(out)) as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM rate").fetchone()[0], len(rows("rate")))
                 self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 

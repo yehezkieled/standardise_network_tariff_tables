@@ -35,8 +35,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # pypdfium2 is pinned: it renders the pages OCR reads, and 5.16.1 moves words in one table so that two recorded
+      # quotes no longer match (pdfplumber 0.11.11 needs a newer pypdfium2, so it is pinned with it)
       - name: Install the packages the suite imports
-        run: python -m pip install openpyxl pdfplumber pyyaml rapidocr_onnxruntime
+        run: python -m pip install openpyxl pdfplumber==0.11.10 pypdfium2==5.14.0 pyyaml rapidocr_onnxruntime
       - name: Tariff database suite
         run: python -m unittest tests/test_tariffdb.py
         env:

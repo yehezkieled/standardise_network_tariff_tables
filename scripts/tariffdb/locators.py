@@ -104,6 +104,11 @@ def _ocr_engine():
 def ocr_text(path, page_no, resolution=288):
     """Re-render and recognise image tables; never treat an OCR locator as proof by itself."""
     import pdfplumber
+    if sys.platform == "win32":
+        # draw fonts a PDF does not embed with PDFium's own, not the Windows ones: the OCR word order of a table follows
+        # the glyph shapes, and the recorded quotes read as they do where CI runs (Linux, without those fonts)
+        import pypdfium2.raw
+        pypdfium2.raw.FPDF_SetSystemFontInfo(None)
     with pdfplumber.open(path) as doc:
         result, _ = _ocr_engine()(doc.pages[page_no - 1].to_image(resolution=resolution).original)
     return " ".join(r[1] for r in (result or []))

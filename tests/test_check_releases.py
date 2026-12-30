@@ -1,13 +1,64 @@
 """Offline tests for scripts/check_releases.py: link and changelog parsing on the committed AER landing pages, and the
-watch files' consistency. Nothing is downloaded."""
+watch files' consistency. Nothing outside this computer is
+asked: the stalling publisher is a server on localhost."""
+import contextlib
+import http.server
+import io
 import sys
+import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import check_releases
 import build_support
+
+
+class Trickle(http.server.BaseHTTPRequestHandler):
+    """A publisher that answers, then sends a byte now and then for ever, so no single read times out."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        with contextlib.suppress(OSError):
+            while not self.server.stopped.wait(0.05):
+                self.wfile.write(b'.')
+
+    def log_message(self, *args):
+        pass
+
+
+class StalledPublisherTest(unittest.TestCase):
+    """Intent: the monthly workflow was cancelled at 30 minutes on every scheduled run; it must finish and say what
+    it could not check."""
+
+    def test_run_finishes_and_reports_what_it_did_not_check(self):
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Trickle)
+        server.stopped = threading.Event()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.stopped.set)
+        base = f'http://127.0.0.1:{server.server_port}'
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            watch = Path(tmp) / 'watch.csv'
+            watch.write_text('who,page_url,note\n' + ''.join(f'Ausgrid,{base}/{n},\n' for n in (1, 2, 3)))
+            with mock.patch.multiple(check_releases, WATCH=str(watch), SEEN=str(Path(tmp) / 'seen.csv'),
+                                     PAGE_LIMIT=0.5), \
+                    mock.patch.dict(build_support.LANDING, clear=True), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                started = time.monotonic()
+                status = check_releases.main(['--no-files'])
+                took = time.monotonic() - started
+        self.assertLess(took, 5)
+        self.assertEqual(status, 2)  # the workflow opens its issue on 2
+        self.assertIn(f'{base}/2 (not checked: no complete answer', out.getvalue())
+        self.assertIn(f'{base}/3 (not checked: 127.0.0.1:{server.server_port} stopped answering)', out.getvalue())
 
 
 class CheckReleasesTest(unittest.TestCase):

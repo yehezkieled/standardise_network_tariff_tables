@@ -44,7 +44,7 @@ flowchart LR
 
 | # | Step | How |
 |---|---|---|
-| 1 | Find | `.venv/bin/python scripts/check_releases.py` (`--no-files` for pages only). Reports new AER versions (landing-page changelog vs `build_support.AER_VERSIONS`), new or gone document links on the pages in `sources/watch.csv`, and inventory files whose SHA-256 changed. Pages listed as not reachable block bots: open them in a real browser |
+| 1 | Find | `.venv/bin/python scripts/check_releases.py` (`--no-files` for pages only). Reports new AER versions (landing-page changelog vs `build_support.AER_VERSIONS`), new or gone document links on the pages in `sources/watch.csv`, and inventory files whose SHA-256 changed. Pages listed as not reachable block bots, or were not answered in time (the script bounds every request and the whole run): open them in a real browser |
 | 2 | Archive | AER files: `--archive` saves each new one and its landing page under `sources/aer/`; commit both at once (the AER takes superseded versions private). Distributor files: `./run.sh` fetches them from `sources/inventory.csv`; a publisher that blocks downloads gets a Wayback copy (`https://web.archive.org/web/<timestamp>id_/<url>`), committed with a `.gitignore` allow line |
 | 3 | Register | One `sources/inventory.csv` row per file (URL, access note, SHA-256), then the recipe below: "New AER version", "Distributor publishes its price list", "Mid-year price change" or "New financial year". An AER landing page saved by `--archive` replaces the year's `build_support.LANDING` entry, and its changelog lines go into `AER_VERSIONS` verbatim |
 | 4 | Parse | `./run.sh`. A format the parser rejects: fix `scripts/parse_aer.py` or `scripts/dnsp/<group>.py` (contract: `scripts/dnsp/CONTRACT.md`), never the output |
